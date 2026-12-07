@@ -9,6 +9,7 @@ from app.models.schemas import (
     ScannerType,
     Severity,
     TriageResult,
+    TriageVerdict,
 )
 
 __all__ = [
@@ -20,4 +21,5 @@ __all__ = [
     "ScannerType",
     "Severity",
     "TriageResult",
+    "TriageVerdict",
 ]

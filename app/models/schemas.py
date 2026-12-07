@@ -2,7 +2,7 @@
 
 from enum import Enum
 from typing import Any, Dict, List, Optional
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 
 class Severity(str, Enum):
@@ -31,6 +31,14 @@ class ScannerType(str, Enum):
     UNKNOWN = "UNKNOWN"
 
 
+class TriageVerdict(str, Enum):
+    """Tri-state triage outcome aligned with pipeline specification."""
+
+    TP = "TP"
+    FP = "FP"
+    UNCLASSIFIED = "UNCLASSIFIED"
+
+
 class NormalizedFinding(BaseModel):
     """Unified internal representation of a static security analysis finding."""
 
@@ -52,6 +60,10 @@ class TriageResult(BaseModel):
 
     finding_id: str = Field(description="Identifier of the triaged finding")
     is_true_positive: bool = Field(description="Whether the finding represents a genuine security issue")
+    verdict: Optional[TriageVerdict] = Field(
+        default=None,
+        description="Normalized verdict label (TP, FP, or UNCLASSIFIED)",
+    )
     severity: Severity = Field(description="Contextual severity assessed by the triage agent")
     confidence: ConfidenceLevel = Field(
         default=ConfidenceLevel.MEDIUM,
@@ -68,6 +80,16 @@ class TriageResult(BaseModel):
         default=None,
         description="Brief summary of potential exploitability or threat scenario",
     )
+    retries: int = Field(default=0, ge=0, description="Number of retries needed during triage")
+
+    @model_validator(mode="after")
+    def _sync_verdict(self) -> "TriageResult":
+        """Derive TP/FP verdict from is_true_positive when not explicitly set."""
+        if self.verdict is None:
+            self.verdict = TriageVerdict.TP if self.is_true_positive else TriageVerdict.FP
+        elif self.verdict == TriageVerdict.UNCLASSIFIED:
+            self.is_true_positive = False
+        return self
 
 
 class FixSuggestion(BaseModel):
@@ -86,7 +108,7 @@ class ReviewRequest(BaseModel):
     """Payload to trigger an automated security code review."""
 
     target_path: str = Field(description="Local repository or directory path to review")
-    include_semgrep: bool = Field(default=True, description="Enable Semgrep analysis")
+    include_semgrep: bool = Field(default=False, description="Enable Semgrep analysis")
     include_bandit: bool = Field(default=True, description="Enable Bandit analysis")
 
 
@@ -98,6 +120,7 @@ class ReviewResult(BaseModel):
     total_triaged: int = 0
     total_confirmed_vulnerabilities: int = 0
     total_false_positives: int = 0
+    total_unclassified: int = 0
     findings: List[NormalizedFinding] = Field(default_factory=list)
     triage_results: List[TriageResult] = Field(default_factory=list)
     fix_suggestions: List[FixSuggestion] = Field(default_factory=list)
