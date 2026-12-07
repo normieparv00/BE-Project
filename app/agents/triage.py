@@ -3,10 +3,12 @@
 import logging
 from typing import List, Optional, Tuple
 
+from app.config import get_settings
 from app.models.schemas import (
     ConfidenceLevel,
     NormalizedFinding,
     TriageResult,
+    TriageVerdict,
 )
 from app.services.ollama import (
     OllamaError,
@@ -44,8 +46,14 @@ Respond strictly in valid JSON adhering to this schema:
 class TriageAgent:
     """Evaluates static analysis alerts using an LLM to distinguish genuine bugs from false alarms."""
 
-    def __init__(self, ollama_service: Optional[OllamaService] = None) -> None:
+    def __init__(
+        self,
+        ollama_service: Optional[OllamaService] = None,
+        max_retries: Optional[int] = None,
+    ) -> None:
         self.ollama_service = ollama_service or OllamaService()
+        settings = get_settings()
+        self.max_retries = settings.triage_max_retries if max_retries is None else max(0, max_retries)
 
     def _build_triage_prompt(
         self,
@@ -97,37 +105,45 @@ class TriageAgent:
 
         logger.info("Triaging %s (%s at %s:%d)", finding.id, finding.vulnerability_type, finding.file_path, finding.line_number)
 
-        try:
-            result = self.ollama_service.generate_structured(
-                prompt=prompt,
-                schema_class=TriageResult,
-                system=TRIAGE_SYSTEM_PROMPT,
-            )
-            # Ensure finding ID matches even if omitted or changed by LLM
-            result.finding_id = finding.id
-            return result
-        except OllamaUnavailableError:
-            raise
-        except OllamaMalformedResponseError as e:
-            logger.warning("Malformed LLM response for %s: %s (falling back cautiously)", finding.id, e)
-            return TriageResult(
-                finding_id=finding.id,
-                is_true_positive=True,
-                severity=finding.severity,
-                confidence=ConfidenceLevel.LOW,
-                reasoning=f"LLM produced malformed response ({e}); keeping scanner alert as fallback.",
-                attack_vector_summary=None,
-            )
-        except OllamaError as e:
-            logger.error("Ollama error during triage of %s: %s", finding.id, e)
-            return TriageResult(
-                finding_id=finding.id,
-                is_true_positive=True,
-                severity=finding.severity,
-                confidence=ConfidenceLevel.LOW,
-                reasoning=f"LLM triage failed ({e}); retaining scanner finding.",
-                attack_vector_summary=None,
-            )
+        last_error: Optional[Exception] = None
+        for attempt in range(self.max_retries + 1):
+            try:
+                result = self.ollama_service.generate_structured(
+                    prompt=prompt,
+                    schema_class=TriageResult,
+                    system=TRIAGE_SYSTEM_PROMPT,
+                )
+                # Ensure finding ID and retry metadata match
+                result.finding_id = finding.id
+                result.retries = attempt
+                return result
+            except OllamaUnavailableError:
+                raise
+            except (OllamaMalformedResponseError, OllamaError) as e:
+                last_error = e
+                logger.warning(
+                    "Triage attempt %d/%d failed for %s: %s",
+                    attempt + 1,
+                    self.max_retries + 1,
+                    finding.id,
+                    e,
+                )
+
+        logger.error(
+            "Exhausted %d triage retries for %s; marking as UNCLASSIFIED",
+            self.max_retries,
+            finding.id,
+        )
+        return TriageResult(
+            finding_id=finding.id,
+            is_true_positive=False,
+            verdict=TriageVerdict.UNCLASSIFIED,
+            severity=finding.severity,
+            confidence=ConfidenceLevel.LOW,
+            reasoning=f"Triage failed after {self.max_retries + 1} attempts ({last_error}); marked unclassified.",
+            attack_vector_summary=None,
+            retries=self.max_retries,
+        )
 
     def triage_all(
         self,

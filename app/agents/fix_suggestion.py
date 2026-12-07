@@ -4,7 +4,7 @@ import difflib
 import logging
 from typing import Dict, List, Optional, Tuple
 
-from app.models.schemas import FixSuggestion, NormalizedFinding, TriageResult
+from app.models.schemas import FixSuggestion, NormalizedFinding, TriageResult, TriageVerdict
 from app.services.ollama import (
     OllamaError,
     OllamaMalformedResponseError,
@@ -159,7 +159,10 @@ class FixSuggestionAgent:
         base_dir: Optional[str] = None,
     ) -> Tuple[List[FixSuggestion], List[str]]:
         """Generate remediation suggestions for all confirmed true-positive findings."""
-        confirmed = [t for t in triage_results if t.is_true_positive]
+        confirmed = [
+            t for t in triage_results
+            if t.is_true_positive and t.verdict != TriageVerdict.UNCLASSIFIED
+        ]
         if not confirmed:
             logger.info("No confirmed vulnerabilities to remediate")
             return [], []

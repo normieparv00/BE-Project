@@ -1,11 +1,13 @@
 """Bandit static security analysis service adapter for Python codebases."""
 
 import hashlib
+import importlib.util
 import json
 import logging
 import os
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -29,6 +31,8 @@ class BanditService:
         """Resolve executable path, handling platform-specific binary locations."""
         resolved = shutil.which(self.executable_path)
         if not resolved:
+            if self.executable_path == "bandit" and importlib.util.find_spec("bandit") is not None:
+                return f"{sys.executable} -m bandit"
             raise BanditError(
                 f"Bandit executable '{self.executable_path}' not found on PATH. "
                 "Ensure bandit is installed and accessible."
@@ -94,7 +98,12 @@ class BanditService:
         executable = self._resolve_executable()
 
         # Build command arguments safely without shell strings
-        cmd = [executable, "-f", "json", "-q"]
+        base_cmd = (
+            [sys.executable, "-m", "bandit"]
+            if executable == f"{sys.executable} -m bandit"
+            else [executable]
+        )
+        cmd = [*base_cmd, "-f", "json", "-q"]
         if target.is_dir():
             cmd.extend(["-r", str(target.resolve())])
         else:
@@ -109,6 +118,22 @@ class BanditService:
                 timeout=timeout_seconds,
                 check=False,
             )
+        except OSError as exc:
+            # Fallback to `python -m bandit` if Windows Application Control blocks bandit.exe
+            fallback_cmd = [sys.executable, "-m", "bandit", *cmd[1:]]
+            logger.warning("Direct Bandit binary failed (%s); retrying via %s", exc, sys.executable)
+            try:
+                result = subprocess.run(
+                    fallback_cmd,
+                    capture_output=True,
+                    text=True,
+                    timeout=timeout_seconds,
+                    check=False,
+                )
+            except subprocess.TimeoutExpired as timeout_exc:
+                raise BanditError(f"Bandit scan timed out after {timeout_seconds} seconds") from timeout_exc
+            except Exception as fallback_exc:
+                raise BanditError(f"Failed to execute Bandit process: {fallback_exc}") from fallback_exc
         except subprocess.TimeoutExpired as exc:
             raise BanditError(f"Bandit scan timed out after {timeout_seconds} seconds") from exc
         except Exception as exc:

@@ -18,6 +18,7 @@ class Settings(BaseSettings):
     ollama_base_url: str = "http://localhost:11434"
     ollama_model: str = "qwen2.5-coder"
     ollama_timeout_seconds: float = 60.0
+    triage_max_retries: int = 2
 
     # Static Analysis Executable Paths
     semgrep_path: str = "semgrep"
