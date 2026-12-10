@@ -26,7 +26,6 @@ class ConfidenceLevel(str, Enum):
 class ScannerType(str, Enum):
     """Static analysis scanner engines."""
 
-    SEMGREP = "SEMGREP"
     BANDIT = "BANDIT"
     UNKNOWN = "UNKNOWN"
 
@@ -108,7 +107,6 @@ class ReviewRequest(BaseModel):
     """Payload to trigger an automated security code review."""
 
     target_path: str = Field(description="Local repository or directory path to review")
-    include_semgrep: bool = Field(default=False, description="Enable Semgrep analysis")
     include_bandit: bool = Field(default=True, description="Enable Bandit analysis")
 
 

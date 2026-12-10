@@ -20,7 +20,7 @@ class StubScannerAgent:
         self._findings = findings
         self.called = False
 
-    def scan(self, target_path: str, include_semgrep: bool = False, include_bandit: bool = True) -> Tuple[List[NormalizedFinding], List[str]]:
+    def scan(self, target_path: str, include_bandit: bool = True) -> Tuple[List[NormalizedFinding], List[str]]:
         self.called = True
         return list(self._findings), []
 

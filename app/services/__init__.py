@@ -7,7 +7,6 @@ from app.services.ollama import (
     OllamaService,
     OllamaUnavailableError,
 )
-from app.services.semgrep import SemgrepError, SemgrepService
 
 __all__ = [
     "BanditError",
@@ -16,6 +15,4 @@ __all__ = [
     "OllamaMalformedResponseError",
     "OllamaService",
     "OllamaUnavailableError",
-    "SemgrepError",
-    "SemgrepService",
 ]

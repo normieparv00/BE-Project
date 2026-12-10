@@ -10,8 +10,7 @@ pydantic-settings>=2.2.0
 # HTTP Client for Local Ollama REST API
 httpx>=0.27.0
 
-# Static Security Analyzers
-semgrep>=1.60.0
+# Static Security Analyzer
 bandit>=1.7.8
 
 # CLI & Formatting

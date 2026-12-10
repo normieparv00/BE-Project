@@ -20,8 +20,7 @@ class Settings(BaseSettings):
     ollama_timeout_seconds: float = 60.0
     triage_max_retries: int = 2
 
-    # Static Analysis Executable Paths
-    semgrep_path: str = "semgrep"
+    # Static Analysis Executable Path
     bandit_path: str = "bandit"
 
     # Application & Server Configuration

@@ -41,7 +41,6 @@ env/
 htmlcov/
 
 # Static analysis local caches
-.semgrep/
 .bandit
 
 # IDE and OS

@@ -34,7 +34,6 @@ class PipelineState(TypedDict, total=False):
 
     target_path: str
     include_bandit: bool
-    include_semgrep: bool
     scan_only: bool
     findings: List[NormalizedFinding]
     triage_results: List[TriageResult]
@@ -67,11 +66,9 @@ class ReviewGraph:
     def _scan_node(self, state: PipelineState) -> Dict[str, Any]:
         target_path = state["target_path"]
         include_bandit = state.get("include_bandit", True)
-        include_semgrep = state.get("include_semgrep", False)
 
         findings, scan_errors = self.scanner_agent.scan(
             target_path=target_path,
-            include_semgrep=include_semgrep,
             include_bandit=include_bandit,
         )
         errors = list(state.get("errors", []))
@@ -190,14 +187,12 @@ class ReviewGraph:
         self,
         target_path: str,
         include_bandit: bool = True,
-        include_semgrep: bool = False,
         scan_only: bool = False,
     ) -> ReviewResult:
         """Execute the review pipeline for the given file or directory path."""
         initial_state: PipelineState = {
             "target_path": target_path,
             "include_bandit": include_bandit,
-            "include_semgrep": include_semgrep,
             "scan_only": scan_only,
             "findings": [],
             "triage_results": [],

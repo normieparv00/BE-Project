@@ -186,11 +186,6 @@ def build_parser() -> argparse.ArgumentParser:
         help="Run static scanner (Bandit) only without LLM triage or fix generation",
     )
     parser.add_argument(
-        "--include-semgrep",
-        action="store_true",
-        help="Also run Semgrep alongside Bandit (experimental/optional)",
-    )
-    parser.add_argument(
         "--check",
         action="store_true",
         help="Check local environment (Bandit and Ollama availability)",
@@ -225,7 +220,6 @@ def main(argv: Sequence[str] | None = None) -> int:
     result = workflow.invoke(
         target_path=args.target_path,
         include_bandit=True,
-        include_semgrep=args.include_semgrep,
         scan_only=args.scan_only,
     )
     render_report(result, console)

@@ -13,7 +13,7 @@ Python File / Directory
         │
         ▼
 ┌───────────────────┐
-│  1. ScannerAgent  │  Bandit (Python SAST, optional Semgrep)
+│  1. ScannerAgent  │  Bandit (Python SAST)
 └─────────┬─────────┘
           │ NormalizedFinding[]
           ▼
@@ -47,7 +47,7 @@ Python File / Directory
 | Component | Status | Notes |
 |---|---|---|
 | Configuration & Schemas (`app/config.py`, `app/models/schemas.py`) | Completed | Pydantic v2 settings, `NormalizedFinding`, `TriageResult` (`TP`/`FP`/`UNCLASSIFIED`), `FixSuggestion`, `ReviewResult` |
-| Static Scanners (`app/services/bandit.py`, `app/services/semgrep.py`, `app/agents/scanner.py`) | Completed | Bandit JSON execution and finding normalization (Semgrep adapter kept optional) |
+| Static Scanner (`app/services/bandit.py`, `app/agents/scanner.py`) | Completed | Bandit JSON execution and finding normalization |
 | Local LLM Client (`app/services/ollama.py`) | Completed | Health checks, model listing, timeout handling, structured JSON parsing |
 | Code Context Utility (`app/utils/code_context.py`) | Completed | Safe line-window context extraction around flagged lines |
 | Triage Agent (`app/agents/triage.py`) | Completed (Core) | Structured verdict, bounded retries, `UNCLASSIFIED` fallback |
@@ -77,8 +77,7 @@ Python File / Directory
 │   │   └── schemas.py          # NormalizedFinding, TriageResult, FixSuggestion, ReviewResult
 │   ├── services/
 │   │   ├── bandit.py           # Bandit CLI wrapper & normalizer
-│   │   ├── ollama.py           # Local Ollama HTTP REST client
-│   │   └── semgrep.py          # Optional Semgrep wrapper
+│   │   └── ollama.py           # Local Ollama HTTP REST client
 │   └── utils/
 │       └── code_context.py     # Surrounding source code extractor
 ├── samples/
@@ -103,20 +102,14 @@ Python File / Directory
 - **Ollama** installed locally: https://ollama.com/download
 - **Git** (for cloning / pushing to GitHub).
 
-> **Windows Note on Semgrep:** `requirements.txt` declares `semgrep>=1.60.0`, which is optional and not used in the Stage I Python-only Bandit pipeline. Semgrep CLI does not natively run on Windows without WSL2, so if `pip install -r requirements.txt` fails on `semgrep`, install the Stage I dependencies directly as shown below.
-
 ### 2. Create Virtual Environment & Install Python Dependencies
 
 ```powershell
 cd path\to\your\project-folder
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
-
-# Core Stage I dependencies (works natively on Windows, Linux, macOS):
-pip install "langgraph>=0.2.0" "pydantic>=2.7.0" "pydantic-settings>=2.2.0" "httpx>=0.27.0" "bandit>=1.7.8" "rich>=13.7.0" "pytest>=8.0.0" "fastapi>=0.110.0" "uvicorn>=0.28.0"
+pip install -r requirements.txt
 ```
-
-*(On Linux/macOS/WSL2, you can install everything at once with `pip install -r requirements.txt`.)*
 
 ### 3. Install Ollama & Pull the Local Model
 
